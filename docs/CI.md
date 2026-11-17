@@ -1,5 +1,95 @@
 # CI measurement and verification
 
+## Audit refresh: 17 November 2026
+
+The baseline is the latest **30 consecutive Verify runs**, created between
+6 November 13:45:25 UTC and 17 November 01:53:47 UTC, at or before
+[run 43998985809](https://github.com/tinkertanker/tapplet/actions/runs/43998985809).
+The oldest is [42228065060](https://github.com/tinkertanker/tapplet/actions/runs/42228065060).
+There are 13 PR, 11 scheduled and 6 push runs: 21 succeeded, 4 failed and 5
+were cancelled. Every run is attempt 1. This is a workload baseline, not a
+controlled before/after experiment.
+
+Durations below come from the complete attempt-specific Jobs API inventory
+(`actions/runs/<id>/attempts/1/jobs?per_page=100`). Job runtime is completion
+minus start, including setup, cleanup and cancelled work; it is neither CPU
+time nor billed time. Skipped jobs are excluded. One cancelled workflow,
+42229788471, has no jobs and no measured runtime. Percentile 90 is nearest rank.
+
+| Job | Executed jobs | Median | p90 | Total runner-minutes |
+| --- | ---: | ---: | ---: | ---: |
+| `changes` | 29 | 6s | 8s | 2.93 |
+| `node` | 29 | 121s | 215s | 99.48 |
+| `ipad` | 23 | 384s | 450s | 142.18 |
+| `ipad-ui` | 16 | 1133.5s | 1423s | 305.98 |
+| `deploy-api` | 6 | 24s | 27s | 1.68 |
+
+Total: **448.17 macOS minutes (81.2%) and 104.10 Linux minutes**. The repository
+is public, and these are standard GitHub-hosted `macos-15` / `ubuntu-latest`
+runners. [GitHub's billing rules](https://docs.github.com/en/billing/concepts/product-billing/github-actions)
+make this compute free. Reducing it saves capacity and waiting time, not a
+GitHub runner invoice. Artifact storage and Xcode Cloud usage are separate;
+neither actual billing nor Xcode Cloud build usage was available for this audit.
+
+Workflow creation to last executed job completion, including queues and job
+dependencies, has median/p90 **531/1125s for PRs**, **1112/1672s for pushes**
+(5 with jobs), and **1175/1441s for schedules**. These include failed and
+cancelled runs; they are not successful-feedback or PR-to-merge latency claims.
+The sample is small and mixes code changes, label events and nightly work.
+
+Installed dependencies hit 28/29 times. Restore took a median 2s; the single
+`npm ci` took 5s. Browser/OS installation took median 43s, p90 142s, with a
+1652s cancelled outlier. Full Node verification plus dry-run build took median
+63s across 27 executions. Native setup/build/unit steps took median 34/50/260s;
+the UI test step took 1075.5s. The existing bounded parallel runner and exact
+dependency cache already address the earlier Node bottlenecks.
+
+### Proposal and safety boundaries
+
+The [OpenClaw article](https://vincent.build/openclaw-ci-cost-reduction/) and
+its [pinned workflow](https://github.com/openclaw/openclaw/blob/a7d05c7af04aa17ac57c994da238d0c60f058ca6/.github/workflows/ci.yml)
+support measuring before selecting work. Its `ci-changed-scope.mjs` returns
+full scope when diff resolution fails; its much larger deterministic planner,
+runner providers and sponsored-compute savings are not Tapplet measurements.
+The learned selector is observational, not permission to skip tests.
+
+1. **Repair coverage before optimising it.** The native matcher misses
+   `services/api/src/briefLimits.json`, which `apps/ipad/project.yml` bundles
+   and `GuidedBrief.swift` reads. Preserve the full Node suite, all existing job
+   names, native Release/unit commands, and UI label/nightly/manual policy.
+   Unknown paths or unavailable diffs must select full native coverage under
+   that policy; do not infer that an unrecognised input is irrelevant.
+2. **Recover useful failure evidence.** In run 43331081697 the diagnostics step
+   exited 149. Its retained `devices-after.json` says the selected iPad was
+   `Shutdown`; `simulator-launch.log` says process spawn failed because it was
+   not booted. Do not reboot it or retry a failed test to manufacture a pass.
+   Collect host evidence and skip only the impossible simulator-log command.
+3. **Balance the existing two Node slots.** Measure starting the slow browser
+   and API suites first, leaving all eight checks and the build intact. Keep
+   the change only if paired full-suite runs improve wall time without an
+   unacceptable CPU cost. No new test selector, runtime or cache is needed.
+4. **Qualify Xcode Cloud filtering separately.** Audit the live trigger and
+   propose an inclusion rule for `apps/ipad/**` plus the bundled limits JSON;
+   test API-only, docs-only, native, shared-resource, rename and mixed changes.
+   Settings changes and any paid runs require explicit approval. No live
+   trigger state or projected Xcode Cloud dollar saving is claimed here.
+
+Do not skip unchanged nightlies: ten scheduled runs on the current source SHA
+include both failures and passes. Do not weaken
+`testOptionalBlankAnswerHasOneSkip`; its intermittent failure has a separate
+owner. Native preboot overlap was tried and reverted in commit
+[`eb93ff6`](https://github.com/tinkertanker/tapplet/commit/eb93ff6b63c0515a5f0b92a4c70dfa52de66217d)
+because contention slowed the builds. Do not repeat it without a controlled
+Mac experiment. Test deletion, sharding, browser-cache addition and Node
+path-based omission are not justified by this baseline.
+
+The branch-rules API returned an empty list, but classic branch-protection
+inspection returned HTTP 403. This does **not** prove there are no required
+checks. No check name or repository setting is to change. Paid Mac runs,
+pushes, PRs, merges and settings changes remain approval-gated.
+
+## Existing verification runner
+
 `npm run verify` runs the same eight checks listed in `package.json`, with at
 most two npm commands active (one on a single-core host). CI appends the API
 dry-run build with `npm run verify -- api:build`. Commands retain their own
