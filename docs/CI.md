@@ -88,6 +88,32 @@ inspection returned HTTP 403. This does **not** prove there are no required
 checks. No check name or repository setting is to change. Paid Mac runs,
 pushes, PRs, merges and settings changes remain approval-gated.
 
+### Native safeguards implemented locally
+
+`ipad-changes.sh` now checks the bundled limits before the API-only exclusion.
+It skips only known non-native owners; unrecognised inputs select native jobs.
+The diff must succeed before it can select nothing. NUL-delimited filenames
+and disabled rename detection preserve both sides of a move, including a
+native input moved into `docs/`. Nightly/manual selection and the existing UI
+label policy stay intact. This may **increase** native compute for inputs the
+old allowlist silently missed; it is a coverage repair, not a saving claim.
+
+`ipad-diagnostics.sh` records the simulator's state and collects host simulator
+logs even when that device has shut down. It runs the device's `log show` only
+when booted. Individual diagnostic errors retain stderr and emit warnings;
+the preceding `xcodebuild` failure still fails the job. The two-minute limit,
+xcresult upload, seven-day retention and every native assertion are unchanged.
+
+Verification on Linux: `node --test scripts/ci.test.mjs` first failed both
+cases against the extracted original workflow commands (missed bundled JSON;
+exit 149 on Shutdown), then passed after the fixes. It uses real disposable
+Git histories for both push and PR diffs, renamed inputs, unusual filenames,
+unknown inputs, missing base and failed diff. The diagnostics boundary is
+simulated for Shutdown, Booted and a logging-command failure; retained files
+and warnings are asserted. This is **not** a macOS integration test.
+`npm test` passed all 77 results with zero skips; Bash syntax and actionlint
+1.7.12 passed. Native execution awaits approval for a Mac satellite.
+
 ## Existing verification runner
 
 `npm run verify` runs the same eight checks listed in `package.json`, with at
