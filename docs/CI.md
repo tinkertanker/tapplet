@@ -112,7 +112,90 @@ unknown inputs, missing base and failed diff. The diagnostics boundary is
 simulated for Shutdown, Booted and a logging-command failure; retained files
 and warnings are asserted. This is **not** a macOS integration test.
 `npm test` passed all 77 results with zero skips; Bash syntax and actionlint
-1.7.12 passed. Native execution awaits approval for a Mac satellite.
+1.7.12 passed. The subsequently authorised native qualification is below.
+
+### Native qualification: 17 November 2026
+
+The user approved one `mac.medium` satellite, without uploads or settings
+changes. Validation used Xcode 26.3 (17C529), iOS Simulator SDK 26.2, an iPad
+Pro 13-inch (M5), and checksum-verified XcodeGen 2.44.1. Before generation, all
+92 mirrored native/CI input files matched the orb's committed source. The
+retained evidence records its exact revision; only this documentation changed
+after the run.
+
+| Operation | Outcome | Wall time |
+| --- | --- | ---: |
+| Unsigned generic iOS Release build | `BUILD SUCCEEDED`, exit 0 | 15s |
+| Debug `TappletTests` | 78 passed; 0 failures/skips; exit 0 | 51s |
+| Debug `TappletUITests` | 18 passed; 0 failures/skips; exit 0 | 346s |
+| Fixed diagnostics, Booted device | Both log sources retained; exit 0 | 14s |
+| Original diagnostics, Shutdown device | Reproduced exit 149 | — |
+| Fixed diagnostics, Shutdown device | Host logs retained; exit 0 | 1s |
+
+Both xcresult summaries independently report the counts above. The unchanged
+`testOptionalBlankAnswerHasOneSkip` passed in 40.485s without retry flags or
+assertion changes. Diagnostics left the selected device in its starting state
+in both cases, and emitted no collection warnings. The Shutdown path recorded
+why device-side `log show` cannot run, rather than rebooting the device.
+
+The native commands used project `apps/ipad/Tapplet.xcodeproj`, scheme
+`Tapplet`, the existing configurations/test-target filters and loopback API
+URL, with `CODE_SIGNING_ALLOWED=NO`. Validation-only overrides were `-jobs 2`
+and `COMPILER_INDEX_STORE_ENABLE=NO`. DerivedData was isolated at
+`apps/ipad/.derived-data/ci-device` and `apps/ipad/.derived-data/ci-simulator`.
+The unit and UI commands ran sequentially on the same satellite; unlike
+separate GitHub jobs they shared simulator/build state. These times prove
+execution, **not** a hosted native speedup. Swap remained at zero.
+
+Full commands, logs, both xcresult bundles, summaries, checksums and real
+Booted/Shutdown diagnostics were copied back to
+`.amp/in/orb-backup/mac-validation/tapplet-validation/`. The satellite was
+stopped after preserving that evidence. No signing credentials were installed,
+no builds were published, and repository/Xcode Cloud settings were unchanged.
+
+### Full-suite ordering experiment
+
+Three paired runs used the same two-vCPU Linux orb (about 4 GB RAM), Node
+22.23.5, locked dependencies and installed Chromium/WebKit. The check inventory
+was identical on both sides: 75 repository, 481 API, 13 model and 20 browser
+test results, both typechecks, both corpus checks and the dry-run API build.
+Each pair ran longest-first then the old order, with no suites running
+concurrently across trials. An initial old-order run took 81.48s and is
+reported separately as warm-up, not included in the paired medians. The two
+new CI regression tests were added to `npm test` after this comparison.
+
+| Pair | Old order wall | Longest-first wall | Old CPU user + system | Longest-first CPU user + system |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 74.23s | 64.11s | 78.24s | 77.30s |
+| 2 | 76.50s | 65.63s | 80.12s | 79.01s |
+| 3 | 73.55s | 66.00s | 78.20s | 80.08s |
+| Median | **74.23s** | **65.63s** | **78.24s** | **79.01s** |
+
+The measured wall-time saving is **8.60s (11.6%)**. Median CPU time increased
+0.77s (1.0%), so this is better overlap, not less computational work. The
+runner count and two-command ceiling did not change. Browser tests start
+earlier instead of forming the last long tail; type errors can consequently
+appear later. All checks still finish and any failure still fails verification.
+The existing process-isolation and ephemeral-port reasoning below still applies.
+
+Reproduce the pair after installing CI's locked dependencies and browsers:
+
+```sh
+/usr/bin/time -p node scripts/run-checks.mjs eval:browser:test api:test test eval:model:test api:typecheck eval:typecheck examples:validate eval:artifacts api:build
+/usr/bin/time -p node scripts/run-checks.mjs test api:test api:typecheck eval:typecheck examples:validate eval:artifacts eval:model:test eval:browser:test api:build
+```
+
+The final `npm run verify -- api:build`, including both new CI regression
+tests, exited 0 in **66.22s**: 77 repository, 481 API (18 files), 13 model and
+20 browser results passed with zero skips, alongside both typechecks, both
+corpus checks and the API build. A script-inventory comparison confirmed
+that reordering removed no check. Actionlint and `git diff --check` passed.
+
+These are local measurements, not a prediction of hosted p50/p90 or native
+speedup. After an authorised PR run, compare Node
+verification separately from browser setup and cache misses; confirm all named
+checks appear. Retain nightly/full manual validation and compare equivalent
+commits before attributing any whole-workflow saving to this change.
 
 ## Existing verification runner
 
