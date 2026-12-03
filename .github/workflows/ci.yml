@@ -86,8 +86,8 @@ jobs:
       # once. Any failure fails this job; timings are in the job summary.
       - run: npm run verify -- api:build
 
-  # Native jobs run only when the iPad app or this workflow changes, and on
-  # nightly or manual runs.
+  # Skip native jobs only for known non-native inputs. Shared/unknown inputs,
+  # unavailable diffs and nightly/manual runs retain native coverage.
   changes:
     runs-on: ubuntu-latest
     outputs:
@@ -100,15 +100,7 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: |
-          if { [ "$EVENT" != pull_request ] && [ "$EVENT" != push ]; } \
-            || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
-            echo "ipad=true" >> "$GITHUB_OUTPUT"
-          elif git diff --name-only "$BASE" HEAD | grep -qE '^(apps/ipad/|\.github/(workflows/ci\.yml|actions/ipad-setup/))'; then
-            echo "ipad=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "ipad=false" >> "$GITHUB_OUTPUT"
-          fi
+        run: bash .github/scripts/ipad-changes.sh
 
   ipad:
     needs: changes
@@ -150,11 +142,7 @@ jobs:
       - name: Capture simulator launch diagnostics on failure
         if: failure() && env.TAPPLET_TEST_DEVICE != ''
         timeout-minutes: 2
-        run: |
-          date -u > "$RUNNER_TEMP/tapplet-test-evidence/failure-time.txt"
-          xcrun simctl list devices -j > "$RUNNER_TEMP/tapplet-test-evidence/devices-after.json"
-          vm_stat > "$RUNNER_TEMP/tapplet-test-evidence/memory-after.txt"
-          xcrun simctl spawn "$TAPPLET_TEST_DEVICE" log show --last 1h --style compact --predicate 'process == "runningboardd" OR process == "SpringBoard" OR process == "backboardd" OR subsystem BEGINSWITH "com.apple.FrontBoard"' > "$RUNNER_TEMP/tapplet-test-evidence/simulator-launch.log" 2>&1
+        run: bash .github/scripts/ipad-diagnostics.sh
       - name: Retain native test evidence
         if: always()
         uses: actions/upload-artifact@v4
