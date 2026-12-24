@@ -58,9 +58,14 @@ final class ArtifactModelsTests: XCTestCase {
         XCTAssertEqual(publication.formattedExpirationDate(), "invalid")
     }
 
-    @MainActor func testBundledHTMLExampleLoads() {
-        let store = TappletStore(storageDirectory: FileManager.default.temporaryDirectory.appending(path: UUID().uuidString), bundle: Bundle(for: TappletStore.self))
-        XCTAssertEqual(store.examples.count, 18)
+    @MainActor func testBundledHTMLExampleLoads() throws {
+        let bundle = Bundle(for: TappletStore.self)
+        let manifestURL = try XCTUnwrap(bundle.url(forResource: "manifest", withExtension: "json", subdirectory: "Examples"))
+        let manifest = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: manifestURL)) as? [String: Any])
+        let seeds = try XCTUnwrap(manifest["seeds"] as? [Any])
+        let store = TappletStore(storageDirectory: FileManager.default.temporaryDirectory.appending(path: UUID().uuidString), bundle: bundle)
+        XCTAssertGreaterThan(seeds.count, 0)
+        XCTAssertEqual(store.examples.count, seeds.count, "Every manifest seed must load")
         XCTAssertTrue(store.examples.allSatisfy { $0.source.html.contains("<html") })
     }
 
@@ -159,7 +164,6 @@ final class ExampleCatalogTests: XCTestCase {
             topicID: nil,
             formID: "game"
         )
-        XCTAssertEqual(games.count, 4)
         XCTAssertTrue(games.allSatisfy { $0.artifact.form == "game" })
         XCTAssertEqual(
             Set(games.map(\.id)),

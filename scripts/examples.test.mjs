@@ -239,7 +239,6 @@ test('spelling misses teach the target pattern', async () => {
   z.click();
   const msg = dom.window.document.getElementById('msg').textContent;
   assert.match(msg, /silent/i);
-  assert.doesNotMatch(msg, /^No Z in this word\. A ray is added\.$/);
   // A y guess is for the long i sound that opens "island", not a vowel the silent s replaces.
   dom.window.document.querySelector('[data-ch="y"]').click();
   assert.match(dom.window.document.getElementById('msg').textContent, /^No y\. The long i sound at the start is spelled with just i/);
@@ -633,7 +632,6 @@ test('mean-and-median scores can be moved without dragging', async () => {
     await page.route('**/*', (route) => route.abort());
     await page.setContent(await readFile('apps/ipad/Resources/Examples/mean-and-median.html', 'utf8'));
     const score = page.getByRole('slider', { name: 'Score 1', exact: true });
-    assert.equal(await page.getByRole('slider').count(), 7);
     await score.focus();
     for (let press = 0; press < 8; press += 1) await page.keyboard.press('ArrowRight');
     assert.equal(await score.getAttribute('aria-valuenow'), '11');

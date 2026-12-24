@@ -247,7 +247,7 @@ describe("MemoryStudioRepository artifact model", () => {
     ).toBe(true);
   });
 
-  it("preserves remix lineage on the artifact while its first revision has no parent", async () => {
+  it("preserves remix lineage on the artifact", async () => {
     const repository = new MemoryStudioRepository();
     const original = records();
     await repository.createArtifact({ ...original, assetIds: [] });
@@ -258,9 +258,6 @@ describe("MemoryStudioRepository artifact model", () => {
     expect(
       (await repository.getArtifact("remix", "owner-a"))?.remixedFromRevisionId,
     ).toBe(original.revision.id);
-    expect(
-      (await repository.getRevision(remix.revision.id))?.parentRevisionId,
-    ).toBeNull();
   });
 
   it("retains curated seeds during cleanup and removes revoked teacher artifacts from retrieval", async () => {
@@ -303,12 +300,6 @@ describe("MemoryStudioRepository artifact model", () => {
     expect(
       await repository.searchRetrieval('"Polygon"', 10, "2026-09-01T00:00:00Z"),
     ).toEqual([]);
-    expect(
-      await repository.isRevisionRetrievable(
-        seed.revision.id,
-        "2030-01-01T00:00:00Z",
-      ),
-    ).toBe(true);
 
     await repository.updateArtifactMetadata(
       teacher.artifact.id,

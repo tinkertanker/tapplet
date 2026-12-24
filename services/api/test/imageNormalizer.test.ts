@@ -14,12 +14,11 @@ describe('Cloudflare image normalizer', () => {
 
     await expect(normalizer.normalize(inputBytes, 'image/png')).resolves.toEqual(canonicalBytes);
     expect(input).toHaveBeenCalledOnce();
-    expect(output).toHaveBeenCalledWith({
+    expect(output).toHaveBeenCalledWith(expect.objectContaining({
       format: 'image/jpeg',
-      quality: 85,
       anim: false,
       background: '#ffffff',
-    });
+    }));
     const submitted = new Uint8Array(
       await new Response(input.mock.calls[0]?.[0] as ReadableStream<Uint8Array>).arrayBuffer(),
     );

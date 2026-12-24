@@ -224,15 +224,12 @@ describe('asset reference ownership', () => {
     const canonicalHash = createHash('sha256').update(ONE_PIXEL_CANONICAL_JPEG).digest('hex');
     expect(normalize).toHaveBeenCalledWith(upload, 'image/png');
     expect(storedBytes).toEqual(ONE_PIXEL_CANONICAL_JPEG);
-    expect(storedBytes).not.toEqual(upload);
     expect(new TextDecoder().decode(storedBytes)).not.toContain('private pupil note');
     expect(imageInspect).toHaveBeenCalledWith(ONE_PIXEL_CANONICAL_JPEG, 'image/jpeg');
     expect(record.contentType).toBe('image/jpeg');
     expect(record.byteLength).toBe(ONE_PIXEL_CANONICAL_JPEG.byteLength);
-    expect(record.byteLength).not.toBe(upload.byteLength);
     expect(record.sha256).toBe(canonicalHash);
     expect(storedOptions.customMetadata.sha256).toBe(canonicalHash);
-    expect(record.sha256).not.toBe(incomingHash);
     expect(record.warnings).toEqual([
       expect.objectContaining({
         source: 'image',

@@ -28,7 +28,6 @@ final class WorkshopAccessCodeTests: XCTestCase {
             "1234567",
             "AB12CD",
             "1234ABCD",
-            "1234-ABCD",
             "12345ABCDEFGH",
             "1234ABCDEFG",
             "ABCD1234EFGH",

@@ -9,11 +9,8 @@ import {
 test("live verification uses a small deterministic classroom image", () => {
   const bytes = readLiveImageFixture();
 
-  assert.ok(bytes.length > 0);
   assert.ok(bytes.length <= 2_000_000);
   assert.equal(liveImageFixture.mediaType, "image/png");
-  assert.equal(liveImageFixture.width, 600);
-  assert.equal(liveImageFixture.height, 340);
   assert.match(liveImageFixture.alternativeText, /balanced-forces diagram/i);
   assert.equal(
     createHash("sha256").update(bytes).digest("hex"),

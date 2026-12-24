@@ -59,8 +59,10 @@ describe("public model catalogue", () => {
     vi.stubGlobal("fetch", vi.fn(async () => {
       if (failure === "network") throw new TypeError("Network failed");
       if (failure === "http") return new Response(null, { status: 503 });
-      if (failure === "html") return new Response("<html>unexpected proxy</html>", { headers: { "content-type": "text/html" } });
-      return new Response(failure === "size" ? " ".repeat(256_001) : "invalid json", { headers: { "content-type": "application/json" } });
+      // A valid catalogue in the wrong type or over the size bound must still fall back.
+      if (failure === "html") return new Response(JSON.stringify(catalogue()), { headers: { "content-type": "text/html" } });
+      const body = failure === "size" ? JSON.stringify(catalogue()) + " ".repeat(256_001) : "invalid json";
+      return new Response(body, { headers: { "content-type": "application/json" } });
     }));
     expect(await loadModelCatalogue("https://gateway.test")).toEqual(fallback);
   });

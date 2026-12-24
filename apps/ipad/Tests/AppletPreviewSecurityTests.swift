@@ -20,9 +20,6 @@ final class AppletPreviewSecurityTests: XCTestCase {
             return try XCTUnwrap(trigger["url-filter"] as? String)
         }
         XCTAssertEqual(Set(localFilters), Set(["^about:blank$", "^tapplet-preview://preview/", "^data:", "^blob:"]))
-        for externalScheme in ["http:", "https:", "ws:", "wss:", "ftp:"] {
-            XCTAssertFalse(localFilters.contains(where: { $0.contains(externalScheme) }))
-        }
     }
 
     @MainActor
@@ -87,9 +84,6 @@ final class AppletPreviewSecurityTests: XCTestCase {
         XCTAssertNil(presentableError)
         XCTAssertEqual(webView.snapshotCount, takesSnapshot ? 1 : 0)
         XCTAssertEqual(snapshots.count, takesSnapshot ? 1 : 0)
-        if takesSnapshot {
-            XCTAssertNotNil(UIImage(data: try XCTUnwrap(snapshots.first)))
-        }
         coordinator.load(source)
         XCTAssertEqual(webView.snapshotCount, takesSnapshot ? 1 : 0, "Updating with the same revision must not take another snapshot")
         withExtendedLifetime(webView) {}

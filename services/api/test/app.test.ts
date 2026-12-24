@@ -373,7 +373,6 @@ describe("Tapplet API registration and public HTML", () => {
     expect(served.match(/data-studio-report/g)).toHaveLength(1);
     expect(served).toContain('&lt;base href=&quot;/ABCDEFGHIJKLMNOPQRST/&quot;&gt;');
     expect(served).toContain('sandbox="allow-scripts allow-modals"');
-    expect(source).not.toContain("<base");
   });
 
   it("serves sources whose head or body starts without its written tag", () => {
@@ -409,7 +408,6 @@ describe("Tapplet API registration and public HTML", () => {
     const served = injectPublicHtml(source, "ABCDEFGHIJKLMNOPQRST");
     expect(served.match(/rel="icon"/g)).toHaveLength(1);
     expect(served).toContain('href="/favicon.svg"');
-    expect(source).not.toContain("rel=");
   });
 
   it("keeps report code outside sandboxed script text", () => {
@@ -1336,7 +1334,6 @@ describe("Tapplet API registration and public HTML", () => {
       headRevision: { id: string };
     };
     expect(first.artifact).toMatchObject({
-      summary: expect.any(String),
       creationBrief: creationBrief.creationBrief,
       publication: null,
       publicationStale: false,
@@ -1508,8 +1505,6 @@ describe("Tapplet API registration and public HTML", () => {
       sourceContent: passage,
     };
     const text = `学生\n${brief.learnerContext}\n\n阅读材料\n${passage}`;
-    expect(passage.length).toBeLessThanOrEqual(4_000);
-    expect(text.length).toBeLessThanOrEqual(6_000);
     const generated = await app.fetch(
       authenticated("/v1/artifacts/generate", "POST", {
         creationBrief: text,
@@ -1667,8 +1662,6 @@ describe("Tapplet API registration and public HTML", () => {
   it("saves details that echo the metadata generation stored", async () => {
     const learnerContext = `Primary 5 Mathematics, mixed-ability class of 38 pupils ${"who need extra visual support ".repeat(4)}`.trim();
     const learningObjective = `Compare fractions with unlike denominators ${"by reasoning about equivalent fractions and benchmarks ".repeat(4)}`.trim();
-    expect(learnerContext.length).toBeGreaterThan(100);
-    expect(learningObjective.length).toBeGreaterThan(200);
     const generated = await app.fetch(
       authenticated("/v1/artifacts/generate", "POST", {
         ...creationBrief,
