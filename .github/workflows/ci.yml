@@ -119,8 +119,12 @@ jobs:
       - uses: ./.github/actions/ipad-setup
       - name: Build Tapplet unsigned (Release)
         run: xcodebuild -project apps/ipad/Tapplet.xcodeproj -scheme Tapplet -configuration Release -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build
+      - name: Build unit tests (Debug)
+        run: xcodebuild -project apps/ipad/Tapplet.xcodeproj -scheme Tapplet -configuration Debug -destination "platform=iOS Simulator,id=$TAPPLET_TEST_DEVICE" CODE_SIGNING_ALLOWED=NO TAPPLET_API_BASE_URL=http://127.0.0.1:8787 build-for-testing
       - name: Run unit tests (Debug)
-        run: xcodebuild -project apps/ipad/Tapplet.xcodeproj -scheme Tapplet -configuration Debug -destination "platform=iOS Simulator,id=$TAPPLET_TEST_DEVICE" -resultBundlePath "$RUNNER_TEMP/tapplet-test-evidence/TappletTests.xcresult" CODE_SIGNING_ALLOWED=NO TAPPLET_API_BASE_URL=http://127.0.0.1:8787 -only-testing:TappletTests test
+        run: |
+          xcrun simctl bootstatus "$TAPPLET_TEST_DEVICE" -b
+          xcodebuild -project apps/ipad/Tapplet.xcodeproj -scheme Tapplet -configuration Debug -destination "platform=iOS Simulator,id=$TAPPLET_TEST_DEVICE" -resultBundlePath "$RUNNER_TEMP/tapplet-test-evidence/TappletTests.xcresult" CODE_SIGNING_ALLOWED=NO TAPPLET_API_BASE_URL=http://127.0.0.1:8787 -only-testing:TappletTests test-without-building
       - name: Retain native test evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -141,12 +145,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/ipad-setup
+      - name: Build UI tests (Debug)
+        run: xcodebuild -project apps/ipad/Tapplet.xcodeproj -scheme Tapplet -configuration Debug -destination "platform=iOS Simulator,id=$TAPPLET_TEST_DEVICE" CODE_SIGNING_ALLOWED=NO TAPPLET_API_BASE_URL=http://127.0.0.1:8787 build-for-testing
       - name: Run UI tests (Debug)
         run: |
+          xcrun simctl bootstatus "$TAPPLET_TEST_DEVICE" -b
           xcrun simctl list devices -j > "$RUNNER_TEMP/tapplet-test-evidence/devices-before.json"
           vm_stat > "$RUNNER_TEMP/tapplet-test-evidence/memory-before.txt"
           date -u > "$RUNNER_TEMP/tapplet-test-evidence/test-start.txt"
-          xcodebuild -project apps/ipad/Tapplet.xcodeproj -scheme Tapplet -configuration Debug -destination "platform=iOS Simulator,id=$TAPPLET_TEST_DEVICE" -resultBundlePath "$RUNNER_TEMP/tapplet-test-evidence/TappletUITests.xcresult" CODE_SIGNING_ALLOWED=NO TAPPLET_API_BASE_URL=http://127.0.0.1:8787 -only-testing:TappletUITests test
+          xcodebuild -project apps/ipad/Tapplet.xcodeproj -scheme Tapplet -configuration Debug -destination "platform=iOS Simulator,id=$TAPPLET_TEST_DEVICE" -resultBundlePath "$RUNNER_TEMP/tapplet-test-evidence/TappletUITests.xcresult" CODE_SIGNING_ALLOWED=NO TAPPLET_API_BASE_URL=http://127.0.0.1:8787 -only-testing:TappletUITests test-without-building
       - name: Capture simulator launch diagnostics on failure
         if: failure() && env.TAPPLET_TEST_DEVICE != ''
         timeout-minutes: 2
