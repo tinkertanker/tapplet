@@ -95,6 +95,7 @@ struct AppletPreviewWebView: UIViewRepresentable {
         private var requested: ArtifactSource?
         private var activeNavigation: WKNavigation?
         private var rejectedRevisionID: String?
+        private var terminatedRevisionID: String?
         private var restoring = false
         private var snapshottedRevisionIDs: Set<String> = []
         private var protection: PreviewProtectionReadiness = .compiling
@@ -203,9 +204,28 @@ struct AppletPreviewWebView: UIViewRepresentable {
             decisionHandler(allowed ? .allow : .cancel)
         }
 
+        /// WebKit can end the content process, for example under memory
+        /// pressure, without calling didFail. Reload once, or the preview stays
+        /// loading or blank and asking for the same revision does nothing.
+        func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+            guard let source = requested ?? displayed else { return }
+            activeNavigation = nil
+            guard terminatedRevisionID != source.revision.id else {
+                let message = "The preview stopped unexpectedly. Close and reopen the tapplet to try again."
+                state.wrappedValue = .failed(message)
+                presentableError.wrappedValue = message
+                return
+            }
+            terminatedRevisionID = source.revision.id
+            requested = source
+            state.wrappedValue = .loading
+            loadRequestedSource()
+        }
+
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             guard navigation === activeNavigation, let requested else { return }
             activeNavigation = nil
+            terminatedRevisionID = nil
             displayed = requested
             state.wrappedValue = .ready
             if restoring {
