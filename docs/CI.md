@@ -1,5 +1,204 @@
 # CI measurement and verification
 
+## Audit refresh: 17 November 2026
+
+The baseline is the latest **30 consecutive Verify runs**, created between
+6 November 13:45:25 UTC and 17 November 01:53:47 UTC, at or before
+[run 43998985809](https://github.com/tinkertanker/tapplet/actions/runs/43998985809).
+The oldest is [42228065060](https://github.com/tinkertanker/tapplet/actions/runs/42228065060).
+There are 13 PR, 11 scheduled and 6 push runs: 21 succeeded, 4 failed and 5
+were cancelled. Every run is attempt 1. This is a workload baseline, not a
+controlled before/after experiment.
+
+Durations below come from the complete attempt-specific Jobs API inventory
+(`actions/runs/<id>/attempts/1/jobs?per_page=100`). Job runtime is completion
+minus start, including setup, cleanup and cancelled work; it is neither CPU
+time nor billed time. Skipped jobs are excluded. One cancelled workflow,
+42229788471, has no jobs and no measured runtime. Percentile 90 is nearest rank.
+
+| Job | Executed jobs | Median | p90 | Total runner-minutes |
+| --- | ---: | ---: | ---: | ---: |
+| `changes` | 29 | 6s | 8s | 2.93 |
+| `node` | 29 | 121s | 215s | 99.48 |
+| `ipad` | 23 | 384s | 450s | 142.18 |
+| `ipad-ui` | 16 | 1133.5s | 1423s | 305.98 |
+| `deploy-api` | 6 | 24s | 27s | 1.68 |
+
+Total: **448.17 macOS minutes (81.2%) and 104.10 Linux minutes**. The repository
+is public, and these are standard GitHub-hosted `macos-15` / `ubuntu-latest`
+runners. [GitHub's billing rules](https://docs.github.com/en/billing/concepts/product-billing/github-actions)
+make this compute free. Reducing it saves capacity and waiting time, not a
+GitHub runner invoice. Artifact storage and Xcode Cloud usage are separate;
+neither actual billing nor Xcode Cloud build usage was available for this audit.
+
+Workflow creation to last executed job completion, including queues and job
+dependencies, has median/p90 **531/1125s for PRs**, **1112/1672s for pushes**
+(5 with jobs), and **1175/1441s for schedules**. These include failed and
+cancelled runs; they are not successful-feedback or PR-to-merge latency claims.
+The sample is small and mixes code changes, label events and nightly work.
+
+Installed dependencies hit 28/29 times. Restore took a median 2s; the single
+`npm ci` took 5s. Browser/OS installation took median 43s, p90 142s, with a
+1652s cancelled outlier. Full Node verification plus dry-run build took median
+63s across 27 executions. Native setup/build/unit steps took median 34/50/260s;
+the UI test step took 1075.5s. The existing bounded parallel runner and exact
+dependency cache already address the earlier Node bottlenecks.
+
+### Proposal and safety boundaries
+
+The [OpenClaw article](https://vincent.build/openclaw-ci-cost-reduction/) and
+its [pinned workflow](https://github.com/openclaw/openclaw/blob/a7d05c7af04aa17ac57c994da238d0c60f058ca6/.github/workflows/ci.yml)
+support measuring before selecting work. Its `ci-changed-scope.mjs` returns
+full scope when diff resolution fails; its much larger deterministic planner,
+runner providers and sponsored-compute savings are not Tapplet measurements.
+The learned selector is observational, not permission to skip tests.
+
+1. **Repair coverage before optimising it.** The native matcher misses
+   `services/api/src/briefLimits.json`, which `apps/ipad/project.yml` bundles
+   and `GuidedBrief.swift` reads. Preserve the full Node suite, all existing job
+   names, native Release/unit commands, and UI label/nightly/manual policy.
+   Unknown paths or unavailable diffs must select full native coverage under
+   that policy; do not infer that an unrecognised input is irrelevant.
+2. **Recover useful failure evidence.** In run 43331081697 the diagnostics step
+   exited 149. Its retained `devices-after.json` says the selected iPad was
+   `Shutdown`; `simulator-launch.log` says process spawn failed because it was
+   not booted. Do not reboot it or retry a failed test to manufacture a pass.
+   Collect host evidence and skip only the impossible simulator-log command.
+3. **Balance the existing two Node slots.** Measure starting the slow browser
+   and API suites first, leaving all eight checks and the build intact. Keep
+   the change only if paired full-suite runs improve wall time without an
+   unacceptable CPU cost. No new test selector, runtime or cache is needed.
+4. **Qualify Xcode Cloud filtering separately.** Audit the live trigger and
+   propose an inclusion rule for `apps/ipad/**` plus the bundled limits JSON;
+   test API-only, docs-only, native, shared-resource, rename and mixed changes.
+   Settings changes and any paid runs require explicit approval. No live
+   trigger state or projected Xcode Cloud dollar saving is claimed here.
+
+Do not skip unchanged nightlies: ten scheduled runs on the current source SHA
+include both failures and passes. Do not weaken
+`testOptionalBlankAnswerHasOneSkip`; its intermittent failure has a separate
+owner. Native preboot overlap was tried and reverted in commit
+[`eb93ff6`](https://github.com/tinkertanker/tapplet/commit/eb93ff6b63c0515a5f0b92a4c70dfa52de66217d)
+because contention slowed the builds. Do not repeat it without a controlled
+Mac experiment. Test deletion, sharding, browser-cache addition and Node
+path-based omission are not justified by this baseline.
+
+The branch-rules API returned an empty list, but classic branch-protection
+inspection returned HTTP 403. This does **not** prove there are no required
+checks. No check name or repository setting is to change. Paid Mac runs,
+pushes, PRs, merges and settings changes remain approval-gated.
+
+### Native safeguards implemented locally
+
+`ipad-changes.sh` now checks the bundled limits before the API-only exclusion.
+It skips only known non-native owners; unrecognised inputs select native jobs.
+The diff must succeed before it can select nothing. NUL-delimited filenames
+and disabled rename detection preserve both sides of a move, including a
+native input moved into `docs/`. Nightly/manual selection and the existing UI
+label policy stay intact. This may **increase** native compute for inputs the
+old allowlist silently missed; it is a coverage repair, not a saving claim.
+
+`ipad-diagnostics.sh` records the simulator's state and collects host simulator
+logs even when that device has shut down. It runs the device's `log show` only
+when booted. Individual diagnostic errors retain stderr and emit warnings;
+the preceding `xcodebuild` failure still fails the job. The two-minute limit,
+xcresult upload, seven-day retention and every native assertion are unchanged.
+
+Verification on Linux: `node --test scripts/ci.test.mjs` first failed both
+cases against the extracted original workflow commands (missed bundled JSON;
+exit 149 on Shutdown), then passed after the fixes. It uses real disposable
+Git histories for both push and PR diffs, renamed inputs, unusual filenames,
+unknown inputs, missing base and failed diff. The diagnostics boundary is
+simulated for Shutdown, Booted and a logging-command failure; retained files
+and warnings are asserted. This is **not** a macOS integration test.
+`npm test` passed all 77 results with zero skips; Bash syntax and actionlint
+1.7.12 passed. The subsequently authorised native qualification is below.
+
+### Native qualification: 17 November 2026
+
+The user approved one `mac.medium` satellite, without uploads or settings
+changes. Validation used Xcode 26.3 (17C529), iOS Simulator SDK 26.2, an iPad
+Pro 13-inch (M5), and checksum-verified XcodeGen 2.44.1. Before generation, all
+92 mirrored native/CI input files matched the orb's committed source. The
+retained evidence records its exact revision; only this documentation changed
+after the run.
+
+| Operation | Outcome | Wall time |
+| --- | --- | ---: |
+| Unsigned generic iOS Release build | `BUILD SUCCEEDED`, exit 0 | 15s |
+| Debug `TappletTests` | 78 passed; 0 failures/skips; exit 0 | 51s |
+| Debug `TappletUITests` | 18 passed; 0 failures/skips; exit 0 | 346s |
+| Fixed diagnostics, Booted device | Both log sources retained; exit 0 | 14s |
+| Original diagnostics, Shutdown device | Reproduced exit 149 | — |
+| Fixed diagnostics, Shutdown device | Host logs retained; exit 0 | 1s |
+
+Both xcresult summaries independently report the counts above. The unchanged
+`testOptionalBlankAnswerHasOneSkip` passed in 40.485s without retry flags or
+assertion changes. Diagnostics left the selected device in its starting state
+in both cases, and emitted no collection warnings. The Shutdown path recorded
+why device-side `log show` cannot run, rather than rebooting the device.
+
+The native commands used project `apps/ipad/Tapplet.xcodeproj`, scheme
+`Tapplet`, the existing configurations/test-target filters and loopback API
+URL, with `CODE_SIGNING_ALLOWED=NO`. Validation-only overrides were `-jobs 2`
+and `COMPILER_INDEX_STORE_ENABLE=NO`. DerivedData was isolated at
+`apps/ipad/.derived-data/ci-device` and `apps/ipad/.derived-data/ci-simulator`.
+The unit and UI commands ran sequentially on the same satellite; unlike
+separate GitHub jobs they shared simulator/build state. These times prove
+execution, **not** a hosted native speedup. Swap remained at zero.
+
+Full commands, logs, both xcresult bundles, summaries, checksums and real
+Booted/Shutdown diagnostics were copied back to
+`.amp/in/orb-backup/mac-validation/tapplet-validation/`. The satellite was
+stopped after preserving that evidence. No signing credentials were installed,
+no builds were published, and repository/Xcode Cloud settings were unchanged.
+
+### Full-suite ordering experiment
+
+Three paired runs used the same two-vCPU Linux orb (about 4 GB RAM), Node
+22.23.5, locked dependencies and installed Chromium/WebKit. The check inventory
+was identical on both sides: 75 repository, 481 API, 13 model and 20 browser
+test results, both typechecks, both corpus checks and the dry-run API build.
+Each pair ran longest-first then the old order, with no suites running
+concurrently across trials. An initial old-order run took 81.48s and is
+reported separately as warm-up, not included in the paired medians. The two
+new CI regression tests were added to `npm test` after this comparison.
+
+| Pair | Old order wall | Longest-first wall | Old CPU user + system | Longest-first CPU user + system |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 74.23s | 64.11s | 78.24s | 77.30s |
+| 2 | 76.50s | 65.63s | 80.12s | 79.01s |
+| 3 | 73.55s | 66.00s | 78.20s | 80.08s |
+| Median | **74.23s** | **65.63s** | **78.24s** | **79.01s** |
+
+The measured wall-time saving is **8.60s (11.6%)**. Median CPU time increased
+0.77s (1.0%), so this is better overlap, not less computational work. The
+runner count and two-command ceiling did not change. Browser tests start
+earlier instead of forming the last long tail; type errors can consequently
+appear later. All checks still finish and any failure still fails verification.
+The existing process-isolation and ephemeral-port reasoning below still applies.
+
+Reproduce the pair after installing CI's locked dependencies and browsers:
+
+```sh
+/usr/bin/time -p node scripts/run-checks.mjs eval:browser:test api:test test eval:model:test api:typecheck eval:typecheck examples:validate eval:artifacts api:build
+/usr/bin/time -p node scripts/run-checks.mjs test api:test api:typecheck eval:typecheck examples:validate eval:artifacts eval:model:test eval:browser:test api:build
+```
+
+The final `npm run verify -- api:build`, including both new CI regression
+tests, exited 0 in **66.22s**: 77 repository, 481 API (18 files), 13 model and
+20 browser results passed with zero skips, alongside both typechecks, both
+corpus checks and the API build. A script-inventory comparison confirmed
+that reordering removed no check. Actionlint and `git diff --check` passed.
+
+These are local measurements, not a prediction of hosted p50/p90 or native
+speedup. After an authorised PR run, compare Node
+verification separately from browser setup and cache misses; confirm all named
+checks appear. Retain nightly/full manual validation and compare equivalent
+commits before attributing any whole-workflow saving to this change.
+
+## Existing verification runner
+
 `npm run verify` runs the same eight checks listed in `package.json`, with at
 most two npm commands active (one on a single-core host). CI appends the API
 dry-run build with `npm run verify -- api:build`. Commands retain their own
