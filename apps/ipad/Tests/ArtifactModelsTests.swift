@@ -66,6 +66,7 @@ final class ArtifactModelsTests: XCTestCase {
         let store = TappletStore(storageDirectory: FileManager.default.temporaryDirectory.appending(path: UUID().uuidString), bundle: bundle)
         XCTAssertGreaterThan(seeds.count, 0)
         XCTAssertEqual(store.examples.count, seeds.count, "Every manifest seed must load")
+        XCTAssertFalse(store.examples.contains { $0.artifact.id == "example-fallback" }, "A manifest decode failure must not fall back")
         XCTAssertTrue(store.examples.allSatisfy { $0.source.html.contains("<html") })
     }
 

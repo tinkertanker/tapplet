@@ -54,8 +54,7 @@ the offline and malformed image-review blocks covered by the diagnostics rows
 Muse Spark moderation block (same as the `muse-spark-1.3-contributor` row) and a
 provider name asserted in `admin.test.ts` (`createProvider.test.ts`); a blank admin
 origin that takes the unset-origin branch (`admin.test.ts`); a repeated identical read
-(`d1Repository.test.ts`); two repeated reads (`repository.test.ts`); a source check
-repeated from another store test (`TappletStoreTests.swift`); a hyphenated code row
+(`d1Repository.test.ts`); two repeated reads (`repository.test.ts`); a hyphenated code row
 that normalises to an existing row (`WorkshopAccessCodeTests.swift`); a throw caused by
 `html: "bad"` rather than the metadata under test, and an external script hidden by an
 unknown-key throw, still covered by the `assets/asset-one` row (`generation.test.ts`);
@@ -88,3 +87,5 @@ against its mutant.
   the activation results in `classInference.test.ts`: the remaining witness uses a
   legacy suffix code, and class codes are a protected boundary.
 - Removing the `modelCatalogue.test.ts` rows (repaired instead, above).
+- Removing the revised-source check from the advisory refinement test: the no-warning
+  test cannot catch a refine path that returns early when a warning is present.

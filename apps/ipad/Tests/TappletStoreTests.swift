@@ -299,6 +299,7 @@ final class TappletStoreTests: XCTestCase {
         let warnings = try await store.refine("Use larger labels", projectID: original.id)
 
         XCTAssertEqual(warnings, [warning])
+        XCTAssertEqual(store.projects.first?.source.html, revised.source.html)
         XCTAssertEqual(store.advisoryNotice, warning.message)
     }
 
