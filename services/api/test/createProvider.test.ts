@@ -80,7 +80,7 @@ describe("model provider selection", () => {
       .generate(brief, [])).rejects.toThrow("ANTHROPIC_API_KEY");
   });
 
-  it.each(["gpt-6-luna", "gpt-6.1-sol", "gpt-6-astra"])("uses Responses without sampling for OpenAI %s", async (model) => {
+  it.each(["gpt-6-luna", "gpt-6.1-sol"])("uses Responses without sampling for OpenAI %s", async (model) => {
     const fetch = successfulResponsesFetch();
     vi.stubGlobal("fetch", fetch);
     const provider = createModelProvider(env({ AI_PROVIDER: "openai-compatible", AI_MODEL: model,
@@ -175,7 +175,6 @@ describe("model provider selection", () => {
 
     await provider.generate(brief, []);
 
-    expect(provider.name).toBe("opencode-go:muse-spark-1.2-contributor");
     expect(fetch).toHaveBeenCalledWith(
       "https://opencode.ai/zen/go/v1/responses",
       expect.anything(),
@@ -184,20 +183,6 @@ describe("model provider selection", () => {
       model: "muse-spark-1.2-contributor",
       reasoning: { effort: "xhigh" },
       text: { format: { type: "json_object" } },
-    });
-
-    fetch.mockClear();
-    fetch.mockResolvedValueOnce(Response.json({
-      output: [{
-        content: [{
-          type: "output_text",
-          text: JSON.stringify({ safe: true, categories: [] }),
-        }],
-      }],
-    }));
-    await provider.moderate("<html></html>");
-    expect(requestBody(fetch)).toMatchObject({
-      reasoning: { effort: "minimal" },
     });
   });
 

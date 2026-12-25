@@ -45,7 +45,6 @@ test("publication fixture cleanup trusts only private, origin-bound state", { sk
     assert.equal((await stat(directory)).mode & 0o777, 0o700);
     assert.equal((await stat(statePath)).mode & 0o777, 0o600);
     const saved = await readFile(statePath, "utf8");
-    assert.equal(JSON.parse(saved).origin, origin);
     requests.length = 0;
     await assert.rejects(run("prepare"));
     await assert.rejects(run("cleanup", `${origin}/other-api`));

@@ -199,7 +199,6 @@ describe("atomic storage admission with migrated SQLite", () => {
         await repository.createArtifact(input(`existing-${i}`));
       // Both callers have passed the same preflight check before either commits.
       expect(await repository.countArtifacts("owner-a")).toBe(99);
-      expect(await repository.countArtifacts("owner-a")).toBe(99);
       const winner = await repository.createArtifact(input("winner"), 100);
       const loser = await repository.createArtifact(input("loser"), 100);
       for (const table of ["artifacts", "revisions", "revision_assets"])

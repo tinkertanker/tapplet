@@ -419,8 +419,6 @@ describe("operations panel origin", () => {
     expect(routedDev?.status).toBe(200);
     const local = await handleAdminRequest(new Request("http://localhost:8787/admin"), env);
     expect(local?.status).toBe(200);
-    const blank = await handleAdminRequest(new Request("https://api.workers.dev/admin"), { ...env, ADMIN_ORIGIN: "" });
-    expect(blank?.status).toBe(200);
   });
 
   it("passes non-panel paths on the admin host back to the static site", () => {

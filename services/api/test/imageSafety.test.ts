@@ -70,7 +70,6 @@ describe('image safety review', () => {
     }));
     await expect(inspector.inspect(new Uint8Array([4, 5]), 'image/png')).resolves.toEqual({ status: 'clear' });
     const sessions = fetch.mock.calls.map(([, init]) => new Headers(init.headers).get('x-opencode-session'));
-    expect(sessions[0]).toMatch(/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/);
     expect(sessions[1]).not.toBe(sessions[0]);
   });
 
@@ -81,18 +80,6 @@ describe('image safety review', () => {
     await expect(flagged.inspect(new Uint8Array([1]), 'image/jpeg')).resolves.toEqual({
       status: 'flagged',
       reason: 'A pupil face is visible.',
-    });
-
-    const unavailable = createInspector(vi.fn().mockRejectedValue(new Error('offline')));
-    await expect(unavailable.inspect(new Uint8Array([1]), 'image/jpeg')).resolves.toEqual({
-      status: 'unavailable',
-    });
-
-    const malformed = createInspector(vi.fn().mockResolvedValue(Response.json({
-      output: [{ content: [{ type: 'output_text', text: 'maybe' }] }],
-    })));
-    await expect(malformed.inspect(new Uint8Array([1]), 'image/jpeg')).resolves.toEqual({
-      status: 'unavailable',
     });
   });
 

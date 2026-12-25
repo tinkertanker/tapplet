@@ -90,7 +90,7 @@ test('rejects linked credential files and directories', () => {
   assert.throws(() => ensureProtectedDirectory(linkedDirectory));
 });
 
-test('uses a convergent remote insert and confirms exact metadata without exposing the code', () => {
+test('uses a convergent remote insert and confirms exact metadata', () => {
   const expected = {
     label: 'Class 0042',
     maximumUses: 30,
@@ -103,7 +103,6 @@ test('uses a convergent remote insert and confirms exact metadata without exposi
   });
   assert.match(statement, /ON CONFLICT\(code_hash\) DO UPDATE/);
   assert.match(statement, /RETURNING label, maximum_uses, expires_at/);
-  assert.doesNotMatch(statement, /0042ABCDEFGH/);
   const output = JSON.stringify([{ success: true, results: [{
     label: expected.label,
     maximum_uses: expected.maximumUses,

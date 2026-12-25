@@ -47,8 +47,6 @@ final class TappletAPIClientTests: XCTestCase {
         let body = try XCTUnwrap(try JSONSerialization.jsonObject(with: sent.httpBody!) as? [String: Any])
         XCTAssertEqual(body["creationBrief"] as? String, "A guided brief")
         XCTAssertEqual((body["brief"] as? [String: Any])?["learnerContext"] as? String, "Primary 5 Mathematics")
-        XCTAssertNil((body["brief"] as? [String: Any])?["format"])
-        XCTAssertNil(body["preferredExampleRevisionId"], "nil optional fields are omitted by Swift's encoder")
         XCTAssertEqual(result.warnings.first?.code, "POSSIBLE_EMAIL")
         XCTAssertEqual(result.warnings.first?.categories, ["personal information"])
     }

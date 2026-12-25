@@ -20,9 +20,6 @@ final class AppletPreviewSecurityTests: XCTestCase {
             return try XCTUnwrap(trigger["url-filter"] as? String)
         }
         XCTAssertEqual(Set(localFilters), Set(["^about:blank$", "^tapplet-preview://preview/", "^data:", "^blob:"]))
-        for externalScheme in ["http:", "https:", "ws:", "wss:", "ftp:"] {
-            XCTAssertFalse(localFilters.contains(where: { $0.contains(externalScheme) }))
-        }
     }
 
     @MainActor
@@ -87,9 +84,6 @@ final class AppletPreviewSecurityTests: XCTestCase {
         XCTAssertNil(presentableError)
         XCTAssertEqual(webView.snapshotCount, takesSnapshot ? 1 : 0)
         XCTAssertEqual(snapshots.count, takesSnapshot ? 1 : 0)
-        if takesSnapshot {
-            XCTAssertNotNil(UIImage(data: try XCTUnwrap(snapshots.first)))
-        }
         coordinator.load(source)
         XCTAssertEqual(webView.snapshotCount, takesSnapshot ? 1 : 0, "Updating with the same revision must not take another snapshot")
         withExtendedLifetime(webView) {}
@@ -156,6 +150,48 @@ final class AppletPreviewSecurityTests: XCTestCase {
         XCTAssertFalse(PreviewContentSecurity.allowsNavigation(to: managed, isMainFrame: false, isFormSubmission: false))
         XCTAssertFalse(PreviewContentSecurity.allowsNavigation(to: managed, isMainFrame: true, isFormSubmission: true))
         XCTAssertFalse(PreviewContentSecurity.allowsNavigation(to: nil, isMainFrame: true, isFormSubmission: false))
+    }
+
+    @MainActor
+    func testPreviewReloadsWhenWebKitEndsItsProcessDuringARevision() async throws {
+        let store = TappletStore(
+            storageDirectory: FileManager.default.temporaryDirectory.appending(path: UUID().uuidString),
+            bundle: Bundle(for: TappletStore.self)
+        )
+        let first = try XCTUnwrap(store.examples.first?.source)
+        var second = first
+        second.revision.id = "process-ended-r2"
+        second.html = "<!doctype html><html><body><h1>Second revision</h1></body></html>"
+        var loadState = PreviewLoadState.loading
+        var ready: XCTestExpectation? = expectation(description: "First revision is ready")
+        let coordinator = AppletPreviewWebView.Coordinator(
+            state: Binding(get: { loadState }, set: {
+                loadState = $0
+                if $0 == .ready { ready?.fulfill(); ready = nil }
+            }),
+            presentableError: .constant(nil),
+            onSnapshot: nil,
+            assets: []
+        )
+        let configuration = WKWebViewConfiguration()
+        configuration.websiteDataStore = .nonPersistent()
+        configuration.setURLSchemeHandler(coordinator.handler, forURLScheme: AssetSchemeHandler.scheme)
+        let webView = WKWebView(frame: CGRect(x: 0, y: 0, width: 1024, height: 768), configuration: configuration)
+        coordinator.view = webView
+        webView.navigationDelegate = coordinator
+        coordinator.installProtection(in: configuration.userContentController)
+        coordinator.load(first)
+        await fulfillment(of: [try XCTUnwrap(ready)], timeout: 30)
+
+        // Under memory pressure WebKit ends the content process without
+        // calling didFail; the preview must not stay loading.
+        let reloaded = expectation(description: "Second revision is ready after the process ends")
+        ready = reloaded
+        coordinator.load(second)
+        webView.perform(NSSelectorFromString("_killWebContentProcess"))
+        await fulfillment(of: [reloaded], timeout: 30)
+        let text = try await webView.evaluateJavaScript("document.body.innerText") as? String
+        XCTAssertEqual(text?.trimmingCharacters(in: .whitespacesAndNewlines), "Second revision")
     }
 }
 

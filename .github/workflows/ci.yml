@@ -81,7 +81,19 @@ jobs:
           path: |
             node_modules
             services/api/node_modules
-      - run: npx playwright install --with-deps --only-shell chromium webkit
+      # The apt download of browser dependencies occasionally stalls for 25+
+      # minutes. Fail a stalled download in 30 s and retry a bounded attempt.
+      - name: Install Playwright browsers
+        timeout-minutes: 15
+        run: |
+          printf 'Acquire::Retries "3";\nAcquire::http::Timeout "30";\nAcquire::https::Timeout "30";\n' \
+            | sudo tee /etc/apt/apt.conf.d/80-ci-network > /dev/null
+          for attempt in 1 2 3; do
+            timeout --kill-after=15 240 npx playwright install --with-deps --only-shell chromium webkit && exit 0
+            echo "::warning::Playwright install attempt $attempt failed or timed out"
+            sudo dpkg --configure -a || true
+          done
+          exit 1
       # Same eight checks plus the dry-run build, at most two npm commands at
       # once. Any failure fails this job; timings are in the job summary.
       - run: npm run verify -- api:build
@@ -119,8 +131,12 @@ jobs:
       - uses: ./.github/actions/ipad-setup
       - name: Build Tapplet unsigned (Release)
         run: xcodebuild -project apps/ipad/Tapplet.xcodeproj -scheme Tapplet -configuration Release -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build
+      - name: Build unit tests (Debug)
+        run: xcodebuild -project apps/ipad/Tapplet.xcodeproj -scheme Tapplet -configuration Debug -destination "platform=iOS Simulator,id=$TAPPLET_TEST_DEVICE" CODE_SIGNING_ALLOWED=NO TAPPLET_API_BASE_URL=http://127.0.0.1:8787 build-for-testing
       - name: Run unit tests (Debug)
-        run: xcodebuild -project apps/ipad/Tapplet.xcodeproj -scheme Tapplet -configuration Debug -destination "platform=iOS Simulator,id=$TAPPLET_TEST_DEVICE" -resultBundlePath "$RUNNER_TEMP/tapplet-test-evidence/TappletTests.xcresult" CODE_SIGNING_ALLOWED=NO TAPPLET_API_BASE_URL=http://127.0.0.1:8787 -only-testing:TappletTests test
+        run: |
+          xcrun simctl bootstatus "$TAPPLET_TEST_DEVICE" -b
+          xcodebuild -project apps/ipad/Tapplet.xcodeproj -scheme Tapplet -configuration Debug -destination "platform=iOS Simulator,id=$TAPPLET_TEST_DEVICE" -resultBundlePath "$RUNNER_TEMP/tapplet-test-evidence/TappletTests.xcresult" CODE_SIGNING_ALLOWED=NO TAPPLET_API_BASE_URL=http://127.0.0.1:8787 -only-testing:TappletTests test-without-building
       - name: Retain native test evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -141,12 +157,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/ipad-setup
+      - name: Build UI tests (Debug)
+        run: xcodebuild -project apps/ipad/Tapplet.xcodeproj -scheme Tapplet -configuration Debug -destination "platform=iOS Simulator,id=$TAPPLET_TEST_DEVICE" CODE_SIGNING_ALLOWED=NO TAPPLET_API_BASE_URL=http://127.0.0.1:8787 build-for-testing
       - name: Run UI tests (Debug)
         run: |
+          xcrun simctl bootstatus "$TAPPLET_TEST_DEVICE" -b
           xcrun simctl list devices -j > "$RUNNER_TEMP/tapplet-test-evidence/devices-before.json"
           vm_stat > "$RUNNER_TEMP/tapplet-test-evidence/memory-before.txt"
           date -u > "$RUNNER_TEMP/tapplet-test-evidence/test-start.txt"
-          xcodebuild -project apps/ipad/Tapplet.xcodeproj -scheme Tapplet -configuration Debug -destination "platform=iOS Simulator,id=$TAPPLET_TEST_DEVICE" -resultBundlePath "$RUNNER_TEMP/tapplet-test-evidence/TappletUITests.xcresult" CODE_SIGNING_ALLOWED=NO TAPPLET_API_BASE_URL=http://127.0.0.1:8787 -only-testing:TappletUITests test
+          xcodebuild -project apps/ipad/Tapplet.xcodeproj -scheme Tapplet -configuration Debug -destination "platform=iOS Simulator,id=$TAPPLET_TEST_DEVICE" -resultBundlePath "$RUNNER_TEMP/tapplet-test-evidence/TappletUITests.xcresult" CODE_SIGNING_ALLOWED=NO TAPPLET_API_BASE_URL=http://127.0.0.1:8787 -only-testing:TappletUITests test-without-building
       - name: Capture simulator launch diagnostics on failure
         if: failure() && env.TAPPLET_TEST_DEVICE != ''
         timeout-minutes: 2

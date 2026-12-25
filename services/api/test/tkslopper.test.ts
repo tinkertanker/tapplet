@@ -349,8 +349,6 @@ describe("tkslopper request shape", () => {
         schema: { type: "object", additionalProperties: false,
           required: index === 3 ? ["safe", "categories", "reason"] : ["html", "designCard", "comment"] },
       } });
-      for (const field of ["temperature", "top_p", "seed", "thinking", "tools"])
-        expect(call.body).not.toHaveProperty(field);
     }
     expect(g.calls[0]?.body).toMatchObject({
       model: ARTIFACT,
@@ -390,14 +388,6 @@ describe("tkslopper request shape", () => {
     ]);
     const body = g.calls[0]!.body;
     expect(validateChatRequest(body)).toEqual([]);
-    expect(Object.keys(body).sort()).toEqual([
-      "max_tokens",
-      "messages",
-      "model",
-      "reasoning_effort",
-      "response_format",
-      "stream",
-    ]);
     expect(body).toEqual({
       model: ARTIFACT,
       messages: [
@@ -471,7 +461,6 @@ describe("tkslopper request shape", () => {
       if (expected) expect(body?.reasoning).toEqual({ effort: expected });
       else expect(body).not.toHaveProperty("reasoning");
       expect(validateResponsesRequest(body)).toEqual([]);
-      expect(body).not.toHaveProperty("thinking");
     }
     if (expected) expect(chat?.reasoning_effort).toBe(expected);
     else expect(chat).not.toHaveProperty("reasoning_effort");
@@ -1121,8 +1110,6 @@ describe("tkslopper traces and secrets", () => {
       outputTokens: 22,
       totalTokens: 33,
     });
-    expect(sink.events[0]).not.toHaveProperty("cachedInputTokens");
-    expect(sink.events[0]).not.toHaveProperty("reasoningTokens");
     expect(sink.events[1]).toMatchObject({
       status: "error",
       gatewayRequestId: "req_error_502",

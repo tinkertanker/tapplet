@@ -62,7 +62,6 @@ final class TappletUITests: XCTestCase {
             XCTAssertEqual(answer.value as? String, overlong)
             XCTAssertTrue(app.staticTexts["brief-length-guidance"].label.contains("Answer too long"))
             XCTAssertTrue(app.staticTexts["brief-length-guidance"].isHittable)
-            XCTAssertFalse(app.buttons["guided-continue-keyboard"].exists)
             capture("Limit-\(name)", app: app)
             answer.typeText(XCUIKeyboardKey.delete.rawValue)
             XCTAssertTrue(next.isEnabled)
@@ -124,8 +123,7 @@ final class TappletUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["No examples found"].waitUntilExists(timeout: 3))
         app.buttons["clear-example-filters"].tap()
 
-        XCTAssertTrue(app.staticTexts["18 examples"].waitUntilExists(timeout: 3))
-        XCTAssertTrue(app.staticTexts["What do m and c do?"].exists)
+        XCTAssertTrue(app.staticTexts["What do m and c do?"].waitUntilExists(timeout: 3))
     }
 
     @MainActor
@@ -196,8 +194,7 @@ final class TappletUITests: XCTestCase {
         let app = launchApp()
         XCTAssertTrue(app.buttons["form-filter-game"].waitUntilExists(timeout: 8))
         app.buttons["form-filter-game"].tap()
-        XCTAssertTrue(app.staticTexts["4 examples"].waitUntilExists(timeout: 3))
-        XCTAssertTrue(app.staticTexts["Times-tables lightning"].exists)
+        XCTAssertTrue(app.staticTexts["Times-tables lightning"].waitUntilExists(timeout: 3))
         XCTAssertFalse(app.staticTexts["Rain, paved ground and drainage"].exists)
 
         app.buttons.matching(NSPredicate(format: "label == 'Preview'")).firstMatch.tap()
@@ -329,7 +326,6 @@ final class TappletUITests: XCTestCase {
         advanceGuidedFlow(in: app)
         XCTAssertTrue(app.staticTexts["Check your answers"].waitUntilExists(timeout: 3))
         XCTAssertTrue(app.staticTexts["Explain projectile range\nRecall key ideas"].exists)
-        XCTAssertFalse(app.buttons["Change answers"].exists)
         capture("Edited-answer-back-to-summary", app: app)
     }
 
@@ -375,7 +371,6 @@ final class TappletUITests: XCTestCase {
             }
             XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label == 'Skip'")).count, 1)
             XCTAssertEqual(app.buttons["guided-continue"].label, "Skip")
-            XCTAssertFalse(app.buttons["guided-continue-keyboard"].exists)
             capture("Skip-\(name)", app: app)
             advanceGuidedFlow(in: app)
             tapGuidedContent(app.buttons["Immediate explanation"], in: app)

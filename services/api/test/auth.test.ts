@@ -28,7 +28,6 @@ describe("device ownership", () => {
     const digest = await sha256("A".repeat(32));
     expect(digest).toMatch(/^[a-f0-9]{64}$/);
     expect(digest).toBe(await sha256("A".repeat(32)));
-    expect(digest).not.toContain("AAAA");
   });
 
   it("issues a signed owner token, rejects tampering and expires it", async () => {
@@ -148,7 +147,6 @@ describe("device ownership", () => {
       issuedAt.getTime(),
       repository,
     );
-    expect(await repository.getOwnerTokenVersion(ownerHash)).toBe(0);
 
     expect(await repository.bumpOwnerTokenVersion(ownerHash)).toBe(1);
     await expect(

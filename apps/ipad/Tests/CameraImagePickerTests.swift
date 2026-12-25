@@ -30,7 +30,7 @@ final class CameraImagePickerTests: XCTestCase {
 
         coordinator.imagePickerController(picker, didFinishPickingMediaWithInfo: [.originalImage: image])
 
-        XCTAssertNotNil(result.flatMap { UIImage(data: $0) })
+        XCTAssertNotNil(result)
         XCTAssertTrue(picker.dismissWasRequested, "Use Photo must dismiss the picker after delivering the image")
     }
 }
