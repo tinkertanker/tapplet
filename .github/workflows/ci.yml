@@ -81,7 +81,19 @@ jobs:
           path: |
             node_modules
             services/api/node_modules
-      - run: npx playwright install --with-deps --only-shell chromium webkit
+      # The apt download of browser dependencies occasionally stalls for 25+
+      # minutes. Fail a stalled download in 30 s and retry a bounded attempt.
+      - name: Install Playwright browsers
+        timeout-minutes: 15
+        run: |
+          printf 'Acquire::Retries "3";\nAcquire::http::Timeout "30";\nAcquire::https::Timeout "30";\n' \
+            | sudo tee /etc/apt/apt.conf.d/80-ci-network > /dev/null
+          for attempt in 1 2 3; do
+            timeout --kill-after=15 240 npx playwright install --with-deps --only-shell chromium webkit && exit 0
+            echo "::warning::Playwright install attempt $attempt failed or timed out"
+            sudo dpkg --configure -a || true
+          done
+          exit 1
       # Same eight checks plus the dry-run build, at most two npm commands at
       # once. Any failure fails this job; timings are in the job summary.
       - run: npm run verify -- api:build
